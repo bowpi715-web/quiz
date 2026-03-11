@@ -1,0 +1,884 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>地下情報局｜毒素檢測</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;700;900&family=Share+Tech+Mono&display=swap');
+
+  :root {
+    --bg: #0a0a0c;
+    --surface: #111116;
+    --border: #1e1e2a;
+    --accent: #c8ff00;
+    --accent2: #ff3c3c;
+    --accent3: #00d4ff;
+    --text: #e8e8e8;
+    --muted: #666680;
+    --card: #14141c;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Noto Sans TC', sans-serif;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* NOISE OVERLAY */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.04'/%3E%3C/svg%3E");
+    pointer-events: none;
+    z-index: 1000;
+    opacity: 0.5;
+  }
+
+  /* SCREENS */
+  .screen { display: none; min-height: 100vh; }
+  .screen.active { display: flex; flex-direction: column; }
+
+  /* ── INTRO SCREEN ── */
+  #intro {
+    padding: 0;
+    position: relative;
+    justify-content: flex-start;
+  }
+
+  .intro-header {
+    background: var(--accent);
+    padding: 10px 20px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .intro-header .tag {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 11px;
+    color: #000;
+    font-weight: 700;
+    letter-spacing: 2px;
+  }
+
+  .intro-ticker {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 10px;
+    color: var(--accent);
+    background: #000;
+    padding: 6px 20px;
+    border-bottom: 1px solid #1a1a00;
+    white-space: nowrap;
+    overflow: hidden;
+    animation: ticker 18s linear infinite;
+  }
+
+  @keyframes ticker {
+    0% { transform: translateX(100%); }
+    100% { transform: translateX(-100%); }
+  }
+
+  .intro-body {
+    padding: 32px 24px 40px;
+    flex: 1;
+  }
+
+  .bureau-label {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 10px;
+    color: var(--muted);
+    letter-spacing: 3px;
+    margin-bottom: 16px;
+  }
+
+  .intro-title {
+    font-size: 36px;
+    font-weight: 900;
+    line-height: 1.1;
+    margin-bottom: 8px;
+    color: #fff;
+  }
+
+  .intro-title span {
+    color: var(--accent);
+    display: block;
+  }
+
+  .intro-subtitle {
+    font-size: 13px;
+    color: var(--muted);
+    line-height: 1.7;
+    margin: 20px 0 28px;
+    font-family: 'Share Tech Mono', monospace;
+    border-left: 2px solid var(--accent);
+    padding-left: 14px;
+  }
+
+  .intro-desc {
+    font-size: 15px;
+    color: #bbb;
+    line-height: 1.85;
+    margin-bottom: 36px;
+  }
+
+  .intro-desc strong {
+    color: var(--accent);
+  }
+
+  .stat-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr 1fr;
+    gap: 10px;
+    margin-bottom: 36px;
+  }
+
+  .stat-box {
+    background: var(--card);
+    border: 1px solid var(--border);
+    padding: 14px 10px;
+    text-align: center;
+  }
+
+  .stat-num {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 22px;
+    color: var(--accent);
+    font-weight: 700;
+    display: block;
+  }
+
+  .stat-label {
+    font-size: 10px;
+    color: var(--muted);
+    margin-top: 4px;
+    display: block;
+  }
+
+  .btn-start {
+    width: 100%;
+    background: var(--accent);
+    color: #000;
+    border: none;
+    padding: 18px;
+    font-size: 16px;
+    font-weight: 900;
+    font-family: 'Noto Sans TC', sans-serif;
+    cursor: pointer;
+    letter-spacing: 2px;
+    position: relative;
+    overflow: hidden;
+    transition: transform 0.1s;
+  }
+
+  .btn-start:active { transform: scale(0.98); }
+
+  .btn-start::after {
+    content: ' →';
+    font-family: 'Share Tech Mono', monospace;
+  }
+
+  /* ── QUIZ SCREEN ── */
+  #quiz { padding: 0; }
+
+  .quiz-topbar {
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    padding: 14px 20px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    position: sticky;
+    top: 0;
+    z-index: 100;
+  }
+
+  .quiz-progress-label {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 11px;
+    color: var(--muted);
+  }
+
+  .quiz-score-live {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 11px;
+    color: var(--accent);
+  }
+
+  .progress-bar-track {
+    height: 2px;
+    background: var(--border);
+    position: sticky;
+    top: 49px;
+    z-index: 99;
+  }
+
+  .progress-bar-fill {
+    height: 100%;
+    background: var(--accent);
+    transition: width 0.4s ease;
+  }
+
+  .quiz-body { padding: 20px 20px 100px; }
+
+  .section-header {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin: 28px 0 16px;
+  }
+
+  .section-tag {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 10px;
+    background: var(--accent);
+    color: #000;
+    padding: 3px 8px;
+    font-weight: 700;
+    letter-spacing: 1px;
+  }
+
+  .section-title {
+    font-size: 13px;
+    color: var(--muted);
+    letter-spacing: 2px;
+  }
+
+  .question-card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    padding: 18px;
+    margin-bottom: 10px;
+    position: relative;
+    transition: border-color 0.2s;
+  }
+
+  .question-card.answered-yes { border-color: var(--accent); }
+  .question-card.answered-no { border-color: var(--border); opacity: 0.6; }
+
+  .q-num {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 10px;
+    color: var(--muted);
+    margin-bottom: 10px;
+    display: block;
+  }
+
+  .q-text {
+    font-size: 14px;
+    line-height: 1.8;
+    color: var(--text);
+    margin-bottom: 16px;
+  }
+
+  .q-btns {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+
+  .q-btn {
+    padding: 12px;
+    border: 1px solid var(--border);
+    background: transparent;
+    color: var(--muted);
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 13px;
+    cursor: pointer;
+    transition: all 0.15s;
+    letter-spacing: 1px;
+  }
+
+  .q-btn.yes { border-color: var(--border); }
+  .q-btn.no { border-color: var(--border); }
+
+  .q-btn.selected-yes {
+    background: var(--accent);
+    color: #000;
+    border-color: var(--accent);
+    font-weight: 700;
+  }
+
+  .q-btn.selected-no {
+    background: var(--surface);
+    color: var(--text);
+    border-color: var(--muted);
+  }
+
+  .quiz-footer {
+    position: fixed;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    background: var(--bg);
+    border-top: 1px solid var(--border);
+    padding: 14px 20px;
+    display: flex;
+    gap: 10px;
+    align-items: center;
+  }
+
+  .footer-count {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 11px;
+    color: var(--muted);
+    flex: 1;
+  }
+
+  .btn-submit {
+    background: var(--accent);
+    color: #000;
+    border: none;
+    padding: 14px 28px;
+    font-size: 14px;
+    font-weight: 900;
+    font-family: 'Noto Sans TC', sans-serif;
+    cursor: pointer;
+    letter-spacing: 1px;
+    opacity: 0.3;
+    transition: opacity 0.3s;
+  }
+
+  .btn-submit.ready { opacity: 1; }
+
+  /* ── RESULT SCREEN ── */
+  #result { padding: 0; }
+
+  .result-header {
+    padding: 40px 24px 30px;
+    background: var(--card);
+    border-bottom: 1px solid var(--border);
+    position: relative;
+    overflow: hidden;
+  }
+
+  .result-header::before {
+    content: '';
+    position: absolute;
+    top: -40px; right: -40px;
+    width: 160px; height: 160px;
+    border-radius: 50%;
+    background: var(--accent);
+    opacity: 0.04;
+  }
+
+  .result-level-tag {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 10px;
+    letter-spacing: 3px;
+    margin-bottom: 12px;
+    display: block;
+  }
+
+  .result-score-display {
+    display: flex;
+    align-items: baseline;
+    gap: 6px;
+    margin-bottom: 16px;
+  }
+
+  .result-score-num {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 72px;
+    font-weight: 700;
+    line-height: 1;
+  }
+
+  .result-score-total {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 20px;
+    color: var(--muted);
+  }
+
+  .result-title {
+    font-size: 24px;
+    font-weight: 900;
+    line-height: 1.2;
+    margin-bottom: 12px;
+  }
+
+  .result-body {
+    padding: 24px 24px 120px;
+  }
+
+  .result-desc {
+    font-size: 14px;
+    line-height: 1.9;
+    color: #bbb;
+    margin-bottom: 24px;
+  }
+
+  .breakdown-title {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 10px;
+    color: var(--muted);
+    letter-spacing: 2px;
+    margin-bottom: 12px;
+  }
+
+  .breakdown-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr 1fr;
+    gap: 8px;
+    margin-bottom: 28px;
+  }
+
+  .breakdown-item {
+    background: var(--card);
+    border: 1px solid var(--border);
+    padding: 12px 8px;
+    text-align: center;
+  }
+
+  .breakdown-cat {
+    font-size: 11px;
+    color: var(--muted);
+    margin-bottom: 6px;
+    display: block;
+  }
+
+  .breakdown-score {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 20px;
+    color: var(--text);
+    font-weight: 700;
+  }
+
+  .breakdown-score.hot { color: var(--accent2); }
+  .breakdown-score.warm { color: #ffaa00; }
+  .breakdown-score.ok { color: var(--accent); }
+
+  .divider {
+    height: 1px;
+    background: var(--border);
+    margin: 24px 0;
+  }
+
+  .cta-box {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-left: 3px solid var(--accent);
+    padding: 20px;
+    margin-bottom: 20px;
+  }
+
+  .cta-label {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 10px;
+    color: var(--accent);
+    letter-spacing: 2px;
+    margin-bottom: 10px;
+    display: block;
+  }
+
+  .cta-text {
+    font-size: 14px;
+    line-height: 1.8;
+    color: #bbb;
+    margin-bottom: 16px;
+  }
+
+  .cta-action {
+    font-size: 13px;
+    color: var(--text);
+    font-weight: 700;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .cta-action .code {
+    background: var(--accent);
+    color: #000;
+    padding: 4px 10px;
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 16px;
+    font-weight: 900;
+  }
+
+  .result-fixed {
+    position: fixed;
+    bottom: 0; left: 0; right: 0;
+    background: var(--bg);
+    border-top: 1px solid var(--border);
+    padding: 14px 20px;
+  }
+
+  .btn-restart {
+    width: 100%;
+    background: transparent;
+    border: 1px solid var(--border);
+    color: var(--muted);
+    padding: 14px;
+    font-size: 13px;
+    font-family: 'Noto Sans TC', sans-serif;
+    cursor: pointer;
+    letter-spacing: 1px;
+  }
+
+  /* ANIMATIONS */
+  @keyframes fadeUp {
+    from { opacity: 0; transform: translateY(16px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  .fade-up { animation: fadeUp 0.4s ease forwards; }
+
+  @keyframes scanline {
+    0% { transform: translateY(-100%); }
+    100% { transform: translateY(100vh); }
+  }
+
+  .scanline {
+    position: fixed;
+    top: 0; left: 0; right: 0;
+    height: 2px;
+    background: linear-gradient(transparent, rgba(200,255,0,0.05), transparent);
+    pointer-events: none;
+    z-index: 999;
+    animation: scanline 6s linear infinite;
+  }
+
+  /* glitch on result score */
+  @keyframes glitch {
+    0%, 95% { text-shadow: none; transform: none; }
+    96% { text-shadow: -2px 0 var(--accent2); transform: translateX(2px); }
+    97% { text-shadow: 2px 0 var(--accent3); transform: translateX(-2px); }
+    98% { text-shadow: none; transform: none; }
+  }
+
+  .result-score-num { animation: glitch 4s infinite; }
+</style>
+</head>
+<body>
+
+<div class="scanline"></div>
+
+<!-- INTRO -->
+<div class="screen active" id="intro">
+  <div class="intro-header">
+    <span class="tag">◉ 地下情報局</span>
+    <span class="tag" style="margin-left:auto; color:#666; font-size:10px">CLASSIFIED</span>
+  </div>
+  <div class="intro-ticker">SYSTEM ONLINE ··· 毒素檢測模組啟動 ··· 超常刺激感染率評估 ··· 18題 ··· 預計3分鐘 ··· 資料僅供個人診斷用途 ···</div>
+  <div class="intro-body">
+    <div class="bureau-label">// DOPAMINE HIJACK DETECTOR v2.0</div>
+    <div class="intro-title">你到底<span>中了幾種毒？</span></div>
+
+    <div class="intro-subtitle">你能走到這裡<br>至少代表一件事......<br>你願意低頭看看自己手上抱的<br>到底是真蛋還是假蛋。</div>
+
+    <div class="intro-desc">
+      下面 18 題，每題回答「是」或「否」。<br>
+      <strong>一個「是」算 1 分</strong>，最後系統自動加總給你結果。<br><br>
+      誠實作答。沒有人在看，但你的多巴胺知道答案。
+    </div>
+
+    <div class="stat-row">
+      <div class="stat-box">
+        <span class="stat-num">18</span>
+        <span class="stat-label">題目</span>
+      </div>
+      <div class="stat-box">
+        <span class="stat-num">6</span>
+        <span class="stat-label">感染區塊</span>
+      </div>
+      <div class="stat-box">
+        <span class="stat-num">4</span>
+        <span class="stat-label">感染等級</span>
+      </div>
+    </div>
+
+    <button class="btn-start" onclick="startQuiz()">開始毒素檢測</button>
+  </div>
+</div>
+
+<!-- QUIZ -->
+<div class="screen" id="quiz">
+  <div class="quiz-topbar">
+    <span class="quiz-progress-label" id="progress-label">0 / 18 題完成</span>
+    <span class="quiz-score-live" id="score-live">目前：0 分</span>
+  </div>
+  <div class="progress-bar-track">
+    <div class="progress-bar-fill" id="progress-fill" style="width:0%"></div>
+  </div>
+  <div class="quiz-body" id="quiz-body"></div>
+  <div class="quiz-footer">
+    <span class="footer-count" id="footer-count">還有 18 題未作答</span>
+    <button class="btn-submit" id="btn-submit" onclick="submitQuiz()">查看結果</button>
+  </div>
+</div>
+
+<!-- RESULT -->
+<div class="screen" id="result">
+  <div class="result-header" id="result-header"></div>
+  <div class="result-body" id="result-body"></div>
+  <div class="result-fixed">
+    <button class="btn-restart" onclick="restartQuiz()">↩ 重新測驗</button>
+  </div>
+</div>
+
+<script>
+const sections = [
+  {
+    tag: '吃', title: '飲食', color: '#ff9500',
+    questions: [
+      '你有一個幾乎每天都要來一次的東西⋯⋯手搖、甜食、炸物都算。某天沒吃到，會覺得少了什麼？',
+      '吃原型食物的時候（水煮蛋、燙青菜、白飯那種），你心裡會浮出「好無聊」的感覺，雖然你知道這些東西對身體好。',
+      '你一週有超過三次是「其實不餓但就是想吃」！'
+    ]
+  },
+  {
+    tag: '滑', title: '手機', color: '#00d4ff',
+    questions: [
+      '打開手機本來只想看一下，回過神已經半小時過去了，而且你根本記不得剛才在看什麼⋯',
+      '等電梯、等紅燈、等人的空檔，你的手會自動往口袋摸手機⋯⋯快到你腦子還來不及決定要不要拿！',
+      '你已經超過一個月沒有「完全不碰手機、獨處兩小時以上」的經驗了。睡覺不算。'
+    ]
+  },
+  {
+    tag: '買', title: '消費', color: '#ff3c3c',
+    questions: [
+      '過去三個月內，你買過至少一樣「當時超興奮、現在根本沒在用」的東西。',
+      '看到限時折扣、限量、「剩最後幾件」的時候，你的心跳會加速，即使那東西你五分鐘前壓根沒想過要買⋯',
+      '你現在所有的訂閱服務加起來一個月多少錢？如果你答不出來，這題就是「是」。'
+    ]
+  },
+  {
+    tag: '愛', title: '情感', color: '#ff6b9d',
+    questions: [
+      '你正在對一個「從來沒有對等回應你」的人投入大量時間、錢或情緒。你自己心裡清楚，但就是停不下來！',
+      '你被照片裡的人吸引的程度，遠比跟人面對面相處時來得強。講白一點：滑交友軟體時的心動感 > 真的跟人約出來的心動感！',
+      '你追蹤的某個網紅或偶像如果突然宣布跟別人在一起，你會有一瞬間真實的失落感。就算只有一秒，算！'
+    ]
+  },
+  {
+    tag: '比', title: '比較', color: '#c084fc',
+    questions: [
+      '看到同齡人曬買房、升遷、出國，你的第一反應不是替他開心，而是一股擋不住的焦慮或酸味⋯',
+      '你理性上知道自己的收入或職位「其實還行」，但情緒上始終覺得不夠。而且那個「不夠」的標準到底哪來的，你自己也說不清。',
+      '你為了讓一則社群貼文看起來更好，花超過 30 分鐘在拍照、修圖或想文案。'
+    ]
+  },
+  {
+    tag: '癮', title: '成癮', color: '#c8ff00',
+    questions: [
+      '深夜跟自己說「再看一集就睡」或「再一場就關」，結果超時一小時以上！而你一週至少發生兩次。',
+      '你在短影音（TikTok、Reels、Shorts）上連滑超過 40 分鐘，滑完覺得累或空，不是真的放鬆了。',
+      '你覺得自己需要越來越強的刺激才覺得有趣。以前好笑的現在不好笑了，以前刺激的遊戲現在太無聊了⋯你的門檻一直在升高。'
+    ]
+  }
+];
+
+const results = [
+  {
+    range: [0,3],
+    tag: 'LEVEL 01 ── 輕度滲透',
+    color: '#c8ff00',
+    emoji: '🟡',
+    title: '你的防線還在',
+    desc: '你分數低，但別太得意。這東西是溫水煮青蛙⋯⋯搞不好你只是還沒碰到那個專門為你量身設計的陷阱而已。\n\n你現在該做的事是：預防。在你還清醒的時候，先認識規則，比等到中毒了再解毒容易十倍。',
+    cta: '想要提前接種，現在直接打個數字',
+    ctaCode: '1',
+    ctaAfter: '我給你緊急止痛指南，讓你看清楚那些陷阱長什麼樣。'
+  },
+  {
+    range: [4,8],
+    tag: 'LEVEL 02 ── 中度感染',
+    color: '#ffaa00',
+    emoji: '🟠',
+    title: '你生活裡有幾塊<br>正在被悄悄吸血',
+    desc: '你平常可能覺得「我還好吧」，但你的時間、注意力、錢正在用你沒察覺的速度流掉。\n\n你就是那隻蠣鴴⋯⋯真蛋就在旁邊，你的眼睛卻黏在假蛋上。\n\n現在該做的事是：止血，優先處理你得分最高的那塊。',
+    cta: '現在打個數字',
+    ctaCode: '1',
+    ctaAfter: '我直接給你緊急止痛指南，從得分最高的區塊開始拆解。'
+  },
+  {
+    range: [9,13],
+    tag: 'LEVEL 03 ── 重度劫持',
+    color: '#ff6b00',
+    emoji: '🔴',
+    title: '你的獎勵迴路<br>正被多個方向同時扯著',
+    desc: '你大概常覺得「明明什麼都有但就是很空」，或是「很累了卻停不下來」。\n\n這不是意志力的問題，是你的多巴胺基線已經被人為墊高了。\n\n你不只需要緊急指南，你更需要深度武器箱。但第一步先拿工具。',
+    cta: '現在打個數字',
+    ctaCode: '1',
+    ctaAfter: '拿到緊急止痛指南。這是你重奪主導權的起點。'
+  },
+  {
+    range: [14,18],
+    tag: 'LEVEL 04 ── 全面癱瘓',
+    color: '#ff3c3c',
+    emoji: '⚫',
+    title: '你的「正常」<br>已經是別人設計的「超正常」',
+    desc: '你現在的狀態就像那隻趴在啤酒瓶上、腿被螞蟻啃了卻完全沒感覺的甲蟲。\n\n但你今天點進來看，就是最重要的第一步。不用急，不用慌。從最小的動作開始，一步一步把控制權拿回來。\n\n但你沒有深度武器箱，你很難真正重奪人生主導權。',
+    cta: '現在先打個數字',
+    ctaCode: '1',
+    ctaAfter: '從這裡開始，我們一起來處理。'
+  }
+];
+
+let answers = {};
+let totalQ = 0;
+let qIndex = {};
+
+function startQuiz() {
+  document.getElementById('intro').classList.remove('active');
+  document.getElementById('quiz').classList.add('active');
+  buildQuiz();
+}
+
+function buildQuiz() {
+  const body = document.getElementById('quiz-body');
+  body.innerHTML = '';
+  let globalIdx = 0;
+
+  sections.forEach((sec, si) => {
+    const header = document.createElement('div');
+    header.className = 'section-header';
+    header.innerHTML = `
+      <span class="section-tag" style="background:${sec.color}; color:#000">${sec.tag}</span>
+      <span class="section-title">${sec.title}</span>
+    `;
+    body.appendChild(header);
+
+    sec.questions.forEach((q, qi) => {
+      const idx = globalIdx++;
+      qIndex[idx] = { si, qi };
+      const card = document.createElement('div');
+      card.className = 'question-card fade-up';
+      card.id = `card-${idx}`;
+      card.style.animationDelay = `${idx * 0.04}s`;
+      card.innerHTML = `
+        <span class="q-num">Q${idx+1} / 18</span>
+        <div class="q-text">${q}</div>
+        <div class="q-btns">
+          <button class="q-btn yes" id="yes-${idx}" onclick="answer(${idx}, true)">✓ 是</button>
+          <button class="q-btn no" id="no-${idx}" onclick="answer(${idx}, false)">✗ 否</button>
+        </div>
+      `;
+      body.appendChild(card);
+    });
+  });
+
+  totalQ = globalIdx;
+  updateFooter();
+}
+
+function answer(idx, val) {
+  answers[idx] = val;
+  const card = document.getElementById(`card-${idx}`);
+  const yBtn = document.getElementById(`yes-${idx}`);
+  const nBtn = document.getElementById(`no-${idx}`);
+
+  card.classList.remove('answered-yes','answered-no');
+  yBtn.classList.remove('selected-yes','selected-no');
+  nBtn.classList.remove('selected-yes','selected-no');
+
+  if(val) {
+    card.classList.add('answered-yes');
+    yBtn.classList.add('selected-yes');
+    nBtn.classList.remove('selected-no');
+  } else {
+    card.classList.add('answered-no');
+    nBtn.classList.add('selected-no');
+  }
+
+  updateFooter();
+}
+
+function updateFooter() {
+  const done = Object.keys(answers).length;
+  const score = Object.values(answers).filter(v=>v).length;
+  const remaining = totalQ - done;
+
+  document.getElementById('progress-label').textContent = `${done} / ${totalQ} 題完成`;
+  document.getElementById('score-live').textContent = `目前：${score} 分`;
+  document.getElementById('progress-fill').style.width = `${(done/totalQ)*100}%`;
+  document.getElementById('footer-count').textContent = remaining > 0 ? `還有 ${remaining} 題未作答` : '✓ 全部完成，查看結果！';
+
+  const btn = document.getElementById('btn-submit');
+  if(done === totalQ) btn.classList.add('ready');
+  else btn.classList.remove('ready');
+}
+
+function submitQuiz() {
+  if(Object.keys(answers).length < totalQ) {
+    const firstUnanswered = [...Array(totalQ).keys()].find(i => answers[i] === undefined);
+    const card = document.getElementById(`card-${firstUnanswered}`);
+    card.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    card.style.border = '1px solid #ff3c3c';
+    setTimeout(() => card.style.border = '', 1000);
+    return;
+  }
+  showResult();
+}
+
+function showResult() {
+  const score = Object.values(answers).filter(v=>v).length;
+
+  // section breakdown
+  const breakdown = sections.map((sec, si) => {
+    const start = sections.slice(0, si).reduce((a,b) => a + b.questions.length, 0);
+    const end = start + sec.questions.length;
+    const s = [...Array(end-start).keys()].filter(i => answers[start+i]).length;
+    return { tag: sec.tag, score: s, max: sec.questions.length, color: sec.color };
+  });
+
+  const level = results.find(r => score >= r.range[0] && score <= r.range[1]);
+
+  document.getElementById('quiz').classList.remove('active');
+  document.getElementById('result').classList.add('active');
+
+  // Header
+  document.getElementById('result-header').innerHTML = `
+    <span class="result-level-tag" style="color:${level.color}">${level.tag}</span>
+    <div class="result-score-display">
+      <span class="result-score-num" style="color:${level.color}">${score}</span>
+      <span class="result-score-total">/ 18</span>
+    </div>
+    <div class="result-title fade-up">${level.title}</div>
+  `;
+
+  // Body
+  const breakdownHTML = breakdown.map(b => {
+    const pct = b.score / b.max;
+    const cls = pct >= 0.67 ? 'hot' : pct >= 0.34 ? 'warm' : 'ok';
+    return `
+      <div class="breakdown-item">
+        <span class="breakdown-cat">${b.tag}</span>
+        <span class="breakdown-score ${cls}">${b.score}/${b.max}</span>
+      </div>
+    `;
+  }).join('');
+
+  document.getElementById('result-body').innerHTML = `
+    <div class="breakdown-title">// 各區塊感染分析</div>
+    <div class="breakdown-grid">${breakdownHTML}</div>
+    <div class="divider"></div>
+    <div class="result-desc">${level.desc.replace(/\n/g,'<br><br>')}</div>
+    <div class="cta-box">
+      <span class="cta-label">// 下一步行動</span>
+      <div class="cta-text">${level.cta}</div>
+      <div class="cta-action">
+        <span class="code">${level.ctaCode}</span>
+        <span>${level.ctaAfter}</span>
+      </div>
+    </div>
+  `;
+
+  window.scrollTo(0,0);
+}
+
+function restartQuiz() {
+  answers = {};
+  document.getElementById('result').classList.remove('active');
+  document.getElementById('intro').classList.add('active');
+  window.scrollTo(0,0);
+}
+</script>
+</body>
+</html>
